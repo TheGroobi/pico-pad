@@ -1,18 +1,43 @@
-import time
-from digitalio import DigitalInOut, Direction, Pull
-import board
+import usb_hid
 
-class Action:
-    UP = "D-Pad Up"
-    DOWN = "D-Pad Down"
-    LEFT = "D-Pad Left"
-    RIGHT = "D-Pad Right"
-    START = "Start"
-    MENU = "Menu"
-    X = "X"
-    Y = "Y"
-    A = "A"
-    B = "B"
+import keys
+import struct
+import time
+import board
+from digitalio import DigitalInOut, Direction, Pull
+from adafruit_hid import find_device
+
+class Controller:
+    def __init__(self, devices):
+        self._device = find_device(devices, usage_page=0x1, usage=0x05)
+        self._buttons_state = 0
+        self._report = bytearray(2)
+        self._last_report = bytearray(2)
+        self.reset_all()
+
+    def press_buttons(self, *buttons):
+        for b in buttons: 
+            self._buttons_state |= 1 << (b - 1)
+        self._send()
+
+    def release_buttons(self, *buttons):
+        for b in buttons: 
+            self._buttons_state &= ~(1 << (b - 1))
+        self._send()
+
+    def release_all_buttons(self):
+        self._buttons_state = 0
+        self._send()
+
+    def reset_all(self):
+        self._buttons_state = 0
+        self._send(always=True)
+
+    def _send(self, always = False):
+        struct.pack_into("<H", self._report, 0, self._buttons_state)
+        if always or self._last_report != self._report:
+            self._last_report[:] = self._report
+            self._device.send_report(self._report) # ignore LSP since broken typings
 
 class Button:
     def __init__(self, pin: DigitalInOut, action: str):
@@ -26,29 +51,17 @@ class Button:
     def unpress(self):
         print("Pin:", self.pin, "has been unpressed")
         print("Stopping action:", self.action)
-
-pin_action_map = {
-    14: Action.RIGHT,
-    15: Action.UP,
-    16: Action.LEFT,
-    17: Action.DOWN,
-    18: Action.X,
-    19: Action.A,
-    9: Action.B,
-    11: Action.Y,
-    13: Action.START,
-    12: Action.MENU
-}
-
 def make_input(n: int):
     p = DigitalInOut(getattr(board, f"GP{n}"))
     p.direction = Direction.INPUT
     p.pull = Pull.UP
     return p
 
+controller = Controller(usb_hid.devices)
+
 buttons = [
     Button(make_input(pin), action)
-    for pin, action in pin_action_map.items()
+    for pin, action in keys.pin_action_map.items()
 ]
 
 def watch_buttons(buttons): 
