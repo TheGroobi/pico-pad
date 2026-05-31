@@ -1,9 +1,9 @@
 import usb_hid
-
 import keys
 import struct
 import time
 import board
+
 from digitalio import DigitalInOut, Direction, Pull
 from adafruit_hid import find_device
 
@@ -11,6 +11,8 @@ class Controller:
     def __init__(self, devices):
         self._device = find_device(devices, usage_page=0x1, usage=0x05)
         self._buttons_state = 0
+        self._hat = 8
+        self._dpad = { keys.Action.UP: False, keys.Action.DOWN: False, keys.Action.LEFT: False, keys.Action.RIGHT: False}
         self._report = bytearray(2)
         self._last_report = bytearray(2)
         self.reset_all()
@@ -31,10 +33,20 @@ class Controller:
 
     def reset_all(self):
         self._buttons_state = 0
+        self._hat = 8
         self._send(always=True)
 
+
+    def set_dpad(self, action, pressed):
+        self._dpad[action] = pressed
+        u, d, l, r = (self._dpad[keys.Action.UP], self._dpad[keys.Action.DOWN], self._dpad[keys.Action.LEFT], self._dpad[keys.Action.RIGHT])
+        self._hat = keys.DPAD_HAT.get((int(u), int(d), int(l), int(r)), 8)
+        self._send()
+
     def _send(self, always = False):
-        struct.pack_into("<H", self._report, 0, self._buttons_state)
+        value = (self._buttons_state & 0x0FFF) | ((self._hat & 0x0F) << 12)
+        struct.pack_into("<H", self._report, 0, value)
+
         if always or self._last_report != self._report:
             self._last_report[:] = self._report
             self._device.send_report(self._report) # ignore LSP since broken typings
@@ -45,12 +57,21 @@ class Button:
         self.action = action
 
     def press(self):
-        print("Pin:", self.pin, "has been pressed")
-        print("Doing action:", self.action)
+        if self.action in keys.DPAD:
+            controller.set_dpad(self.action, True)
+        else:
+            n = keys.button_map.get(self.action)
+            if n is not None: 
+                controller.press_buttons(n)
 
     def unpress(self):
-        print("Pin:", self.pin, "has been unpressed")
-        print("Stopping action:", self.action)
+        if self.action in keys.DPAD:
+            controller.set_dpad(self.action, False)
+        else:
+            n = keys.button_map.get(self.action)
+            if n is not None:
+                controller.release_buttons(n)
+
 def make_input(n: int):
     p = DigitalInOut(getattr(board, f"GP{n}"))
     p.direction = Direction.INPUT

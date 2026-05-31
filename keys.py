@@ -25,14 +25,18 @@ pin_action_map = {
 
 # map matches boot.py bytes
 button_map = {
-    Action.UP: 1,
-    Action.DOWN: 2,
-    Action.LEFT: 3,
-    Action.RIGHT: 4,
-    Action.A: 5,
-    Action.B: 6,
-    Action.X: 7,
-    Action.Y: 8,
-    Action.START: 9,
-    Action.MENU: 10,
+      Action.A: 1,      # BTN_SOUTH
+      Action.B: 2,      # BTN_EAST
+      Action.Y: 4,      # BTN_NORTH
+      Action.X: 5,      # BTN_WEST
+      Action.MENU: 11,  # BTN_SELECT
+      Action.START: 12, # BTN_START
 }
+
+# for handling cross movement
+DPAD_HAT = {
+      (1,0,0,0): 0,  (1,0,0,1): 1,  (0,0,0,1): 2,  (0,1,0,1): 3,
+      (0,1,0,0): 4,  (0,1,1,0): 5,  (0,0,1,0): 6,  (1,0,1,0): 7,
+}
+
+DPAD = (Action.LEFT, Action.RIGHT, Action.UP, Action.DOWN)
