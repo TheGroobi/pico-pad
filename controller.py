@@ -1,5 +1,6 @@
-from machine import Pin
 import time
+from digitalio import DigitalInOut, Direction, Pull
+import board
 
 class Action:
     UP = "D-Pad Up"
@@ -14,7 +15,7 @@ class Action:
     B = "B"
 
 class Button:
-    def __init__(self, pin: Pin, action: str):
+    def __init__(self, pin: DigitalInOut, action: str):
         self.pin = pin
         self.action = action
 
@@ -39,11 +40,16 @@ pin_action_map = {
     12: Action.MENU
 }
 
+def make_input(n: int):
+    p = DigitalInOut(getattr(board, f"GP{n}"))
+    p.direction = Direction.INPUT
+    p.pull = Pull.UP
+    return p
+
 buttons = [
-    Button(Pin(pin, Pin.IN, Pin.PULL_UP), action)
+    Button(make_input(pin), action)
     for pin, action in pin_action_map.items()
 ]
-
 
 def watch_buttons(buttons): 
     prev = { b.pin: True for b in buttons }
@@ -54,7 +60,7 @@ def watch_buttons(buttons):
             print("watching for button presses - press a button")
 
         for b in buttons: 
-            val = b.pin.value()
+            val = b.pin.value
             if prev[b.pin] and not val: 
                 b.press()
             elif not prev[b.pin] and val: 
@@ -63,6 +69,6 @@ def watch_buttons(buttons):
             prev[b.pin] = val
 
         initialized = True
-        time.sleep_ms(15)
+        time.sleep(0.015)
 
 watch_buttons(buttons)
